@@ -17,4 +17,10 @@ public interface ProcessedProductCache {
 
     /** Marca el SKU como procesado definitivamente con TTL de 24h. */
     void markAsProcessed(String sku);
+
+    /**
+     * Versión bulk de markAsProcessed: persiste todos los SKUs del chunk
+     * en un único pipeline Redis (un solo round-trip de red).
+     */
+    void markAllAsProcessed(java.util.List<String> skus);
 }

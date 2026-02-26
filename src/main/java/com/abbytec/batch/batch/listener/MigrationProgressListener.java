@@ -11,13 +11,26 @@ import org.springframework.batch.core.step.StepExecution;
 import org.springframework.batch.infrastructure.item.Chunk;
 import org.springframework.stereotype.Component;
 
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
+
 @Component
 public class MigrationProgressListener implements ChunkListener<RawProduct, Product>, StepExecutionListener {
 
     private static final Logger log = LoggerFactory.getLogger(MigrationProgressListener.class);
+    private static final long INTERVAL_MS = 1_000;
 
     private long startTime = 0;
-    private StepExecution stepExecution;
+    private volatile StepExecution stepExecution;
+
+    private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(r -> {
+        Thread t = new Thread(r, "progress-logger");
+        t.setDaemon(true);
+        return t;
+    });
+    private ScheduledFuture<?> logTask;
 
     // ── StepExecutionListener ──────────────────────────────────────────
 
@@ -28,10 +41,17 @@ public class MigrationProgressListener implements ChunkListener<RawProduct, Prod
         log.info("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
         log.info("🚀 Migración iniciada (esta instancia)");
         log.info("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
+
+        // Timer de fondo: logea el progreso cada segundo independientemente
+        // de cuántos threads estén procesando chunks en paralelo.
+        logTask = scheduler.scheduleAtFixedRate(this::logProgress, INTERVAL_MS, INTERVAL_MS, TimeUnit.MILLISECONDS);
     }
 
     @Override
     public ExitStatus afterStep(StepExecution stepExecution) {
+        if (logTask != null) {
+            logTask.cancel(false);
+        }
         long elapsed = System.currentTimeMillis() - startTime;
         log.info("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
         log.info("✅ Migración finalizada en {}s (esta instancia)", elapsed / 1000);
@@ -48,21 +68,35 @@ public class MigrationProgressListener implements ChunkListener<RawProduct, Prod
 
     @Override
     public void afterChunk(Chunk<Product> chunk) {
-        long readCount = stepExecution.getReadCount();
-        long writeCount = stepExecution.getWriteCount();
-        long filterCount = stepExecution.getFilterCount();
-        long elapsed = System.currentTimeMillis() - startTime;
-        double itemsPerSec = readCount / Math.max(elapsed / 1000.0, 0.001);
-
-        log.info("📦 Leídos: {} | ✅ {} escritos | 🔁 {} filtrados | ⚡ {} items/s",
-                readCount,
-                writeCount,
-                filterCount,
-                String.format("%.0f", itemsPerSec));
+        // El progreso lo maneja el timer; aquí solo capturamos errores de chunk.
     }
 
     @Override
     public void onChunkError(Exception exception, Chunk<Product> chunk) {
         log.error("❌ Error en chunk — Causa: {}", exception.getMessage());
+    }
+
+    // ── Progreso ───────────────────────────────────────────────────────
+
+    private void logProgress() {
+        try {
+            StepExecution se = stepExecution;
+            if (se == null)
+                return;
+
+            long readCount = se.getReadCount();
+            long writeCount = se.getWriteCount();
+            long filterCount = se.getFilterCount();
+            long elapsed = System.currentTimeMillis() - startTime;
+            double itemsPerSec = readCount / Math.max(elapsed / 1000.0, 0.001);
+
+            log.info("📦 Leídos: {} | ✅ {} escritos | 🔁 {} filtrados | ⚡ {} items/s",
+                    readCount,
+                    writeCount,
+                    filterCount,
+                    String.format("%.0f", itemsPerSec));
+        } catch (Exception e) {
+            log.warn("⚠️ Error en progress logger: {}", e.getMessage());
+        }
     }
 }

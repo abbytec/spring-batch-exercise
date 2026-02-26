@@ -31,6 +31,8 @@ public class ProductItemWriter implements ItemWriter<Product> {
 
         productWriter.saveAll(products);
 
-        products.forEach(p -> cache.markAsProcessed(p.sku()));
+        // Un solo pipeline Redis para todo el chunk (en vez de N round-trips
+        // individuales)
+        cache.markAllAsProcessed(products.stream().map(Product::sku).toList());
     }
 }

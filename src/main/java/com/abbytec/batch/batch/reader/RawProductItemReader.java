@@ -15,7 +15,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class RawProductItemReader implements ItemStreamReader<RawProduct> {
 
-    private static final int PAGE_SIZE = 10;
+    private static final int PAGE_SIZE = 500;
     private static final String KEY_PAGE = "rawProduct.currentPage";
 
     private final RawProductReader rawProductReader;

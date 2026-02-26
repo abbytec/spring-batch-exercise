@@ -2,16 +2,17 @@
 Seed script para inicializar la tabla raw_products con un volumen agresivo de datos sucios.
 
 Uso:
-  pip install psycopg2-binary
+  pip install psycopg2-binary redis
   python seed.py
 
-Requiere que el contenedor de PostgreSQL esté corriendo (docker compose up -d postgres).
+Requiere que los contenedores de PostgreSQL y Redis estén corriendo (docker compose up -d).
 """
 
 import psycopg2
 import random
 import string
 import time
+import redis as redis_lib
 
 DB_CONFIG = {
     "host": "localhost",
@@ -19,6 +20,11 @@ DB_CONFIG = {
     "dbname": "batch_db",
     "user": "batch_user",
     "password": "batch_pass",
+}
+
+REDIS_CONFIG = {
+    "host": "localhost",
+    "port": 6379,
 }
 
 TOTAL_PRODUCTS = 200_000
@@ -95,6 +101,21 @@ def generate_sku(index: int) -> str:
 
 
 def main():
+    # ── Limpiar Redis ──────────────────────────────────────────────────
+    print("⏳ Limpiando claves de Redis (processed:sku:* y processing:sku:*)...")
+    r = redis_lib.Redis(**REDIS_CONFIG, decode_responses=True)
+    deleted = 0
+    for pattern in ("processed:sku:*", "processing:sku:*"):
+        cursor = 0
+        while True:
+            cursor, keys = r.scan(cursor, match=pattern, count=500)
+            if keys:
+                deleted += r.delete(*keys)
+            if cursor == 0:
+                break
+    print(f"✔ {deleted} claves eliminadas de Redis")
+
+    # ── Limpiar PostgreSQL ─────────────────────────────────────────────
     conn = psycopg2.connect(**DB_CONFIG)
     conn.autocommit = True
     cur = conn.cursor()
