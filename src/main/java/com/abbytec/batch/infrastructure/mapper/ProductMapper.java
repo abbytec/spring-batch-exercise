@@ -7,12 +7,12 @@ public class ProductMapper {
 
     public static ProductEntity toEntity(Product product) {
         return ProductEntity.builder()
-                .id(product.getId())
-                .sku(product.getSku())
-                .name(product.getName())
-                .price(product.getPrice())
-                .category(product.getCategory().name())
-                .priceTier(product.getPriceTier().name())
+                .id(product.id())
+                .sku(product.sku())
+                .name(product.name())
+                .price(product.price())
+                .category(product.category().name())
+                .priceTier(product.priceTier().name())
                 .processedAt(java.time.LocalDateTime.now())
                 .build();
     }

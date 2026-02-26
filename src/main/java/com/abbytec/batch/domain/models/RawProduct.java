@@ -1,14 +1,5 @@
 package com.abbytec.batch.domain.models;
 
-import lombok.AllArgsConstructor;
-import lombok.Getter;
+public record RawProduct(String id, String sku, String name, String price, String category) {
 
-@Getter
-@AllArgsConstructor
-public class RawProduct {
-    private String id;
-    private String sku;
-    private String name;
-    private String price;
-    private String category;
 }
