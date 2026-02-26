@@ -1,5 +1,7 @@
 package com.abbytec.batch.infrastructure.adapter;
 
+import java.util.List;
+
 import org.springframework.stereotype.Component;
 
 import com.abbytec.batch.application.ports.out.ProductWriter;
@@ -20,4 +22,10 @@ public class ProductAdapter implements ProductWriter {
         jpaRepository.save(ProductMapper.toEntity(product));
     }
 
+    @Override
+    public void saveAll(List<Product> products) {
+        jpaRepository.saveAll(products.stream()
+                .map(ProductMapper::toEntity)
+                .toList());
+    }
 }
