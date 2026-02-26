@@ -6,6 +6,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 import com.abbytec.batch.infrastructure.persistence.RawProductEntity;
 
-public interface RawProductJpaRepository extends JpaRepository<RawProductEntity, String> {
+public interface RawProductJpaRepository extends JpaRepository<RawProductEntity, Long> {
     Page<RawProductEntity> findAll(Pageable pageable);
 }

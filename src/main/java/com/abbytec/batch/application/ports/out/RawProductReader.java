@@ -6,4 +6,6 @@ import com.abbytec.batch.domain.models.RawProduct;
 
 public interface RawProductReader {
     List<RawProduct> findPage(int page, int size);
+
+    long count();
 }

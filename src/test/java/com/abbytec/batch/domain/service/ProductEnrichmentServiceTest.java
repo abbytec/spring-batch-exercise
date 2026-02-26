@@ -29,7 +29,7 @@ class ProductEnrichmentServiceTest {
      * relevante.
      */
     private RawProduct raw(String name, String price, String category) {
-        return new RawProduct("1", "SKU-TEST", name, price, category);
+        return new RawProduct(1l, "SKU-TEST", name, price, category);
     }
 
     // =========================================================================
@@ -254,7 +254,7 @@ class ProductEnrichmentServiceTest {
         @Test
         @DisplayName("Producto del seed SKU-001: Laptop Gamer (caso feliz)")
         void sku001LaptopGamerHappyPath() {
-            RawProduct raw = new RawProduct("1", "SKU-001", "  Laptop Gamer PRO  ", "1299.99", "ELECTRONICA");
+            RawProduct raw = new RawProduct(1L, "SKU-001", "  Laptop Gamer PRO  ", "1299.99", "ELECTRONICA");
             Product result = service.enrichProduct(raw);
 
             assertThat(result.sku()).isEqualTo("SKU-001");
@@ -267,7 +267,7 @@ class ProductEnrichmentServiceTest {
         @Test
         @DisplayName("Producto del seed SKU-022: precio 'GRATIS' queda en 0.0 y tier BAJO")
         void sku022GratisPrice() {
-            RawProduct raw = new RawProduct("22", "SKU-022", "  funda tablet universal ", "GRATIS", "accesorios");
+            RawProduct raw = new RawProduct(22l, "SKU-022", "  funda tablet universal ", "GRATIS", "accesorios");
             Product result = service.enrichProduct(raw);
 
             assertThat(result.name()).isEqualTo("funda tablet universal");
@@ -279,7 +279,7 @@ class ProductEnrichmentServiceTest {
         @Test
         @DisplayName("Producto del seed SKU-004: precio con prefijo 'USD '")
         void sku004UsdPrefixPrice() {
-            RawProduct raw = new RawProduct("4", "SKU-004", "Monitor 27 pulgadas 4K", "USD 450.00", "electrónica ");
+            RawProduct raw = new RawProduct(4L, "SKU-004", "Monitor 27 pulgadas 4K", "USD 450.00", "electrónica ");
             Product result = service.enrichProduct(raw);
 
             assertThat(result.price()).isEqualTo(450.00);
@@ -289,10 +289,10 @@ class ProductEnrichmentServiceTest {
         @Test
         @DisplayName("El id y sku se preservan sin modificación")
         void idAndSkuArePreserved() {
-            RawProduct raw = new RawProduct("99", "SKU-099", "X", "10.0", "AUDIO");
+            RawProduct raw = new RawProduct(99L, "SKU-099", "X", "10.0", "AUDIO");
             Product result = service.enrichProduct(raw);
 
-            assertThat(result.id()).isEqualTo("99");
+            assertThat(result.id()).isEqualTo(99L);
             assertThat(result.sku()).isEqualTo("SKU-099");
         }
     }

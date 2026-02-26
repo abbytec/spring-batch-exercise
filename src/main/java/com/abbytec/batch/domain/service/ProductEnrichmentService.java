@@ -46,7 +46,7 @@ public class ProductEnrichmentService {
         PriceTier priceTier = calculatePriceTier(parsedPrice);
 
         return new Product(
-                rawProduct.id(),
+                null, // ID se asignará al guardar en BD
                 rawProduct.sku(),
                 cleanedName,
                 parsedPrice,

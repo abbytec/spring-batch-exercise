@@ -1,5 +1,5 @@
 """
-Seed script para inicializar la tabla raw_products con datos sucios de ejemplo.
+Seed script para inicializar la tabla raw_products con un volumen agresivo de datos sucios.
 
 Uso:
   pip install psycopg2-binary
@@ -10,6 +10,8 @@ Requiere que el contenedor de PostgreSQL esté corriendo (docker compose up -d p
 
 import psycopg2
 import random
+import string
+import time
 
 DB_CONFIG = {
     "host": "localhost",
@@ -19,39 +21,77 @@ DB_CONFIG = {
     "password": "batch_pass",
 }
 
-RAW_PRODUCTS = [
-    # (sku, name (sucio), price (texto sucio), category (inconsistente))
-    ("SKU-001", "  Laptop Gamer PRO  ",       "1299.99",     "ELECTRONICA"),
-    ("SKU-002", "mouse inalámbrico",          " 25.50 ",     "electronica"),
-    ("SKU-003", "  TECLADO   mecánico RGB ",  "89,90",       "Electrónica"),
-    ("SKU-004", "Monitor 27 pulgadas 4K",     "USD 450.00",  "electrónica "),
-    ("SKU-005", "Auriculares  Bluetooth  ",   "35.00$",      " AUDIO"),
-    ("SKU-006", "  parlante portátil JBL",    "  120  ",     "audio"),
-    ("SKU-007", "Cable HDMI 2m",              "8.5",         "Accesorios"),
-    ("SKU-008", " webcam   1080p ",           "42,99",       "ACCESORIOS"),
-    ("SKU-009", "Hub USB  3.0  7 puertos",    "$ 18.75",     "accesorios "),
-    ("SKU-010", "SSD 1TB NVMe",               "109.99 USD",  "ALMACENAMIENTO"),
-    ("SKU-011", "  disco duro externo 2TB ",  "  79.00",     "Almacenamieto"),  # typo intencional
-    ("SKU-012", "Pendrive 64GB   USB-C",      "12.30",       "almacenamiento"),
-    ("SKU-013", "Silla Ergonómica  Oficina",  "299,00",      "MOBILIARIO"),
-    ("SKU-014", " escritorio standing desk  ", "450",         "mobiliario"),
-    ("SKU-015", "Soporte Monitor Doble",      "65.00 $",     " Mobiliario"),
-    ("SKU-016", "Mousepad XXL  90x40 ",       "15,50",       "ACCESORIOS"),
-    ("SKU-017", " Cargador USB-C 65W  ",      "28.00",       "electronica"),
-    ("SKU-018", "Micrófono Condensador  USB", "  75.99  ",   "Audio "),
-    ("SKU-019", "Router WiFi 6  ",            "89.00$",      "REDES"),
-    ("SKU-020", "  switch gigabit 8 puertos", "$ 32.50",     "redes"),
-    ("SKU-021", "Tablet 10 pulgadas",         "199.99",      " Electronica"),
-    ("SKU-022", "  funda tablet universal ",  "GRATIS",      "accesorios"),  # precio no numérico
-    ("SKU-023", "Batería Externa  20000mAh",  "39,99",       " electronica"),
-    ("SKU-024", "Adaptador   DisplayPort",    "N/A",         "ACCESORIOS"),  # precio inválido
-    ("SKU-025", " Impresora Láser Color  ",   "329.00",      "IMPRESION"),
-    ("SKU-026", "Toner Compatible  Negro",    "22.50  ",     "impresion "),
-    ("SKU-027", "Papel A4  Resma 500 hojas",  "6,80",        " Impresión"),
-    ("SKU-028", "  Lámpara LED Escritorio",   "45.00",       "MOBILIARIO"),
-    ("SKU-029", "Reposamuñecas  Gel  ",       " 14.99 ",     "accesorios"),
-    ("SKU-030", "Memoria RAM DDR5  16GB",     "  85  ",      "Almacenamiento"),
+TOTAL_PRODUCTS = 200_000
+
+# ── Generadores de datos sucios ──────────────────────────────────────
+
+NAMES_BASE = [
+    "Laptop Gamer PRO", "mouse inalámbrico", "TECLADO mecánico RGB",
+    "Monitor 27 pulgadas 4K", "Auriculares Bluetooth", "parlante portátil JBL",
+    "Cable HDMI 2m", "webcam 1080p", "Hub USB 3.0 7 puertos", "SSD 1TB NVMe",
+    "disco duro externo 2TB", "Pendrive 64GB USB-C", "Silla Ergonómica Oficina",
+    "escritorio standing desk", "Soporte Monitor Doble", "Mousepad XXL 90x40",
+    "Cargador USB-C 65W", "Micrófono Condensador USB", "Router WiFi 6",
+    "switch gigabit 8 puertos", "Tablet 10 pulgadas", "funda tablet universal",
+    "Batería Externa 20000mAh", "Adaptador DisplayPort", "Impresora Láser Color",
+    "Toner Compatible Negro", "Papel A4 Resma 500 hojas", "Lámpara LED Escritorio",
+    "Reposamuñecas Gel", "Memoria RAM DDR5 16GB", "Tarjeta Gráfica RTX",
+    "Fuente de Poder 750W", "Gabinete Gaming RGB", "Ventilador 120mm",
+    "Pasta Térmica Premium", "Extensor WiFi Mesh", "Cámara IP 360",
+    "Disco M.2 NVMe 2TB", "Base Notebook Refrigerante", "Joystick Bluetooth",
 ]
+
+CATEGORIES_DIRTY = [
+    "ELECTRONICA", "electronica", "Electrónica", "electrónica ", " Electronica",
+    " AUDIO", "audio", "Audio ",
+    "Accesorios", "ACCESORIOS", "accesorios ",
+    "ALMACENAMIENTO", "Almacenamieto", "almacenamiento", "Almacenamiento",
+    "MOBILIARIO", "mobiliario", " Mobiliario",
+    "REDES", "redes",
+    "IMPRESION", "impresion ", " Impresión",
+]
+
+PRICE_FORMATS = [
+    lambda p: f"{p:.2f}",                # "89.99"
+    lambda p: f" {p:.2f} ",              # " 89.99 "
+    lambda p: f"USD {p:.2f}",            # "USD 89.99"
+    lambda p: f"{p:.2f} USD",            # "89.99 USD"
+    lambda p: f"${p:.2f}",              # "$89.99"
+    lambda p: f"{p:.2f}$",              # "89.99$"
+    lambda p: f"$ {p:.2f}",             # "$ 89.99"
+    lambda p: f"{p:.2f} $",             # "89.99 $"
+    lambda p: f"  {p}  ",               # "  89.99  "
+    lambda p: f"{int(p)}",              # "89"
+    lambda p: f"{p:.2f}".replace(".", ","),  # "89,99"
+]
+
+INVALID_PRICES = ["GRATIS", "N/A", "consultar", "--", "TBD", "s/p", ""]
+
+
+def dirty_name(name: str) -> str:
+    """Agrega ruido al nombre: espacios extra, doble espacio, casing aleatorio."""
+    spaces_before = " " * random.randint(0, 4)
+    spaces_after = " " * random.randint(0, 4)
+    words = name.split()
+    # Insertar espacios múltiples entre algunas palabras
+    result = []
+    for w in words:
+        result.append(w)
+        result.append(" " * random.randint(1, 4))
+    return spaces_before + "".join(result).rstrip() + spaces_after
+
+
+def dirty_price() -> str:
+    """Genera un precio sucio: 95% numéricos con formato variable, 5% inválidos."""
+    if random.random() < 0.05:
+        return random.choice(INVALID_PRICES)
+    price = round(random.uniform(1.0, 15000.0), 2)
+    formatter = random.choice(PRICE_FORMATS)
+    return formatter(price)
+
+
+def generate_sku(index: int) -> str:
+    return f"SKU-{index:07d}"
 
 
 def main():
@@ -59,7 +99,33 @@ def main():
     conn.autocommit = True
     cur = conn.cursor()
 
-    # Crear tabla raw_products
+    print("⏳ Limpiando tablas anteriores...")
+
+    # Limpiar tablas de Spring Batch metadata para poder reiniciar el job
+    cur.execute("""
+        DO $$ BEGIN
+            IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'batch_step_execution_context') THEN
+                TRUNCATE batch_step_execution_context CASCADE;
+            END IF;
+            IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'batch_step_execution') THEN
+                TRUNCATE batch_step_execution CASCADE;
+            END IF;
+            IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'batch_job_execution_params') THEN
+                TRUNCATE batch_job_execution_params CASCADE;
+            END IF;
+            IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'batch_job_execution_context') THEN
+                TRUNCATE batch_job_execution_context CASCADE;
+            END IF;
+            IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'batch_job_execution') THEN
+                TRUNCATE batch_job_execution CASCADE;
+            END IF;
+            IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'batch_job_instance') THEN
+                TRUNCATE batch_job_instance CASCADE;
+            END IF;
+        END $$;
+    """)
+
+    # Recrear tablas de datos
     cur.execute("""
         DROP TABLE IF EXISTS raw_products CASCADE;
         CREATE TABLE raw_products (
@@ -71,7 +137,6 @@ def main():
         );
     """)
 
-    # Crear tabla products (destino)
     cur.execute("""
         DROP TABLE IF EXISTS products CASCADE;
         CREATE TABLE products (
@@ -85,12 +150,36 @@ def main():
         );
     """)
 
-    # Insertar datos sucios
-    for sku, name, price, category in RAW_PRODUCTS:
-        cur.execute(
-            "INSERT INTO raw_products (sku, name, price, category) VALUES (%s, %s, %s, %s)",
-            (sku, name, price, category),
+    # Inserción masiva con batch de 5000
+    BATCH_SIZE = 5000
+    print(f"⏳ Insertando {TOTAL_PRODUCTS:,} registros en raw_products...")
+    start = time.time()
+
+    batch = []
+    for i in range(1, TOTAL_PRODUCTS + 1):
+        sku = generate_sku(i)
+        name = dirty_name(random.choice(NAMES_BASE))
+        price = dirty_price()
+        category = random.choice(CATEGORIES_DIRTY)
+        batch.append((sku, name, price, category))
+
+        if len(batch) >= BATCH_SIZE:
+            args = ",".join(
+                cur.mogrify("(%s, %s, %s, %s)", row).decode() for row in batch
+            )
+            cur.execute(f"INSERT INTO raw_products (sku, name, price, category) VALUES {args}")
+            pct = (i / TOTAL_PRODUCTS) * 100
+            print(f"  {pct:5.1f}% ({i:,}/{TOTAL_PRODUCTS:,})", end="\r")
+            batch = []
+
+    # Resto
+    if batch:
+        args = ",".join(
+            cur.mogrify("(%s, %s, %s, %s)", row).decode() for row in batch
         )
+        cur.execute(f"INSERT INTO raw_products (sku, name, price, category) VALUES {args}")
+
+    elapsed = time.time() - start
 
     cur.execute("SELECT COUNT(*) FROM raw_products;")
     count = cur.fetchone()[0]
@@ -98,7 +187,9 @@ def main():
     cur.close()
     conn.close()
 
-    print(f"✔ Tablas creadas y {count} registros insertados en raw_products.")
+    print(f"\n✔ {count:,} registros insertados en raw_products ({elapsed:.1f}s)")
+    print(f"✔ Tablas de Spring Batch limpiadas")
+    print(f"✔ Tabla products vacía y lista")
 
 
 if __name__ == "__main__":

@@ -27,4 +27,8 @@ public class RawProductAdapter implements RawProductReader {
                 .toList();
     }
 
+    @Override
+    public long count() {
+        return jpaRepository.count();
+    }
 }
